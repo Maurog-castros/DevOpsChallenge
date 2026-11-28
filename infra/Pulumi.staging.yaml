@@ -1,0 +1,15 @@
+# Stack staging: costo mínimo, misma topología que prod.
+# imageTag no se fija aquí: el pipeline lo define en cada despliegue con el SHA del commit.
+config:
+  aws:region: us-east-1
+  hello-api:serviceName: hello-api
+  hello-api:containerPort: 3000
+  hello-api:cpu: 256
+  hello-api:memory: 512
+  hello-api:desiredCount: 1
+  hello-api:logRetentionDays: 14
+  hello-api:vpcCidr: 10.10.0.0/16
+  hello-api:natGateways: single
+  hello-api:useFargateSpot: true
+  hello-api:albDeletionProtection: false
+  hello-api:bootstrapStack: maurog-castros-gmail-com-org/hello-api-bootstrap/shared

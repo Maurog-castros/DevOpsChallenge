@@ -1,0 +1,61 @@
+# =============================================================================
+# Proyecto Pulumi de hello-api: VPC, ECS Fargate, ECR, ALB, CloudWatch e IAM.
+#
+#   npm run build                      # compila src/ → bin/ (Pulumi ejecuta el JS)
+#   pulumi preview --stack staging     # muestra el plan sin aplicar cambios
+#   pulumi up --stack staging          # aplica (en la práctica, lo hace el pipeline)
+#
+# Se compila con tsc en lugar de usar el ts-node integrado de Pulumi: el proyecto es
+# ESM con TypeScript 6 (igual que la API) y así lo que se testea, se lintea y se
+# despliega es exactamente el mismo JavaScript.
+# =============================================================================
+
+name: hello-api
+description: Infraestructura de hello-api en AWS (ECS Fargate detrás de un ALB)
+runtime:
+  name: nodejs
+  options:
+    typescript: false
+    packagemanager: npm
+main: bin/index.js
+
+# Esquema de la configuración del stack. Pulumi valida los tipos y la descripción se
+# muestra en `pulumi config`. Las reglas de negocio (combinaciones CPU/memoria de
+# Fargate, retenciones válidas, etc.) se validan en src/config.ts.
+config:
+  serviceName:
+    type: string
+    description: Nombre del servicio; prefijo de todos los recursos (máx. 16 caracteres)
+  imageTag:
+    type: string
+    description: Tag de la imagen en ECR a desplegar (el pipeline usa el SHA del commit)
+  containerPort:
+    type: integer
+    description: Puerto en el que escucha el contenedor (por defecto 3000)
+  cpu:
+    type: integer
+    description: CPU de la tarea Fargate en unidades (256 = 0.25 vCPU)
+  memory:
+    type: integer
+    description: Memoria de la tarea Fargate en MiB
+  desiredCount:
+    type: integer
+    description: Número de tareas ECS en ejecución
+  logRetentionDays:
+    type: integer
+    description: Días de retención de los logs en CloudWatch
+  vpcCidr:
+    type: string
+    description: Rango CIDR de la VPC (entre /16 y /24)
+  natGateways:
+    type: string
+    description: 'NAT Gateways: "single" (uno compartido) o "perAz" (uno por zona)'
+  useFargateSpot:
+    type: boolean
+    description: Ejecutar las tareas en FARGATE_SPOT (más barato, interrumpible)
+  albDeletionProtection:
+    type: boolean
+    description: Protección contra borrado del ALB
+  bootstrapStack:
+    type: string
+    description: Stack bootstrap con los recursos compartidos (<org>/<proyecto>/<stack>)

@@ -1,0 +1,11 @@
+# Normaliza finales de línea a LF en el repositorio, sin importar el SO del desarrollador.
+# Evita diffs ruidosos entre Windows/macOS/Linux y scripts rotos en contenedores Linux.
+* text=auto eol=lf
+
+*.sh text eol=lf
+Dockerfile text eol=lf
+
+# Binarios: nunca tocar
+*.png binary
+*.jpg binary
+*.ico binary

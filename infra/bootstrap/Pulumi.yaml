@@ -1,0 +1,37 @@
+# =============================================================================
+# Stack bootstrap de hello-api: recursos compartidos que el pipeline necesita ANTES
+# de poder desplegar (proveedor OIDC, roles de despliegue, boundaries y ECR).
+#
+# Lo aplica un administrador una sola vez (y cuando se agrega un entorno):
+#   cd infra && npm run build
+#   pulumi up --cwd bootstrap --stack shared
+#
+# Comparte código, dependencias, lint y tests con el proyecto principal (infra/);
+# por eso `main` apunta al JavaScript compilado en infra/bin/bootstrap/.
+# =============================================================================
+
+name: hello-api-bootstrap
+description: Recursos compartidos de hello-api (OIDC de Bitbucket, roles de despliegue y ECR)
+runtime:
+  name: nodejs
+  options:
+    typescript: false
+    packagemanager: npm
+main: ../bin/bootstrap/index.js
+
+config:
+  serviceName:
+    type: string
+    description: Nombre del servicio (nombre del repositorio ECR y prefijo de los recursos)
+  bitbucketWorkspace:
+    type: string
+    description: Slug del workspace de Bitbucket
+  bitbucketWorkspaceUuid:
+    type: string
+    description: UUID del workspace (Repository settings → Pipelines → OpenID Connect)
+  bitbucketRepositoryUuid:
+    type: string
+    description: UUID del repositorio (Repository settings → Pipelines → OpenID Connect)
+  ecrMaxImages:
+    type: integer
+    description: Imágenes con tag que se conservan en ECR

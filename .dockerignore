@@ -1,0 +1,48 @@
+# =============================================================================
+# Todo lo que NO debe llegar al contexto de build de Docker.
+# Menos contexto = builds más rápidos y cero riesgo de copiar secretos a la imagen.
+# =============================================================================
+
+# Secretos y configuración local (nunca deben entrar a una imagen)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Control de versiones y editores
+.git
+.gitignore
+.gitattributes
+.editorconfig
+.vscode
+.idea
+*.code-workspace
+
+# Dependencias y artefactos locales: se reconstruyen dentro de la imagen
+node_modules
+dist
+coverage
+test-results
+
+# Tests y herramientas de desarrollo: no forman parte del runtime
+test
+vitest.config.ts
+eslint.config.mjs
+.prettierrc.json
+.prettierignore
+
+# Infraestructura, CI y documentación
+infra
+docs
+bitbucket-pipelines.yml
+docker-compose*.yml
+Dockerfile
+.dockerignore
+scripts
+*.md
+
+# Logs y archivos del sistema operativo
+*.log
+.DS_Store
+Thumbs.db

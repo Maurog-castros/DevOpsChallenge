@@ -1,0 +1,34 @@
+# --- Dependencias ---
+node_modules/
+
+# --- Artefactos de build ---
+dist/
+infra/bin/
+*.tsbuildinfo
+
+# --- Tests y cobertura ---
+coverage/
+test-results/
+
+# --- Variables de entorno y secretos (NUNCA versionar) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Pulumi: estado local y secretos ---
+.pulumi/
+infra/Pulumi.*.secrets.yaml
+
+# --- Logs ---
+*.log
+npm-debug.log*
+
+# --- SO / editores ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.code-workspace

@@ -1,0 +1,174 @@
+# =============================================================================
+# Bitbucket Pipelines — hello-api
+#
+#   CI (automático, SIN credenciales de AWS):
+#     - cada push a cualquier rama (incluidas las de PR y main) → pipelines.default
+#       El PR muestra el resultado del CI de su último commit.
+#     Pasos en paralelo: API (lint, typecheck, tests) · Infra (tests Pulumi con mocks)
+#                        · Docker (build + smoke test contra el contenedor)
+#
+#   Sin disparador `pull-requests`: en el plan gratuito el límite es de 5 pasos
+#   simultáneos por cuenta; push + PR lanzaban 6 y una ejecución fallaba por límite.
+#
+#   Deploy (MANUAL: Pipelines → Run pipeline → custom: deploy):
+#     CI completo → staging (build + push a ECR + pulumi up + smoke test)
+#                 → [clic manual] → producción (misma imagen, solo desde main)
+#     Credenciales AWS temporales vía OIDC: sin access keys en Bitbucket.
+#
+# Imagen base: misma versión de Node (24) y misma base Debian 13 (trixie) que el
+# builder del Dockerfile. Fijada por digest para builds reproducibles.
+# =============================================================================
+
+image: node:24-trixie@sha256:770709aad57b8fdddbad76e76ce88139b9f8411eff7339bb0d923558498550b4
+
+options:
+  # Ningún paso puede consumir más de 15 minutos de build (protege los minutos del plan).
+  max-time: 15
+
+clone:
+  depth: 50
+
+definitions:
+  caches:
+    # Caché de descargas de npm (no de node_modules: `npm ci` lo borra igualmente).
+    # Se invalida automáticamente cuando cambia cualquiera de los lockfiles.
+    npm:
+      key:
+        files:
+          - package-lock.json
+          - infra/package-lock.json
+      path: ~/.npm
+
+  services:
+    docker:
+      # Memoria del servicio Docker para el build multi-stage (por defecto: 1024 MB).
+      memory: 2048
+
+  steps:
+    # -------------------------------------------------------------------------
+    # API: mismas verificaciones que `npm run validate` en local.
+    # -------------------------------------------------------------------------
+    - step: &api-checks
+        name: 'API: typecheck, lint, formato y tests'
+        caches:
+          - npm
+        script:
+          - npm ci --no-audit --no-fund
+          - npm run typecheck
+          - npm run lint
+          - npm run format:check
+          # Bitbucket define CI=true: Vitest genera además test-results/api-junit.xml,
+          # que Bitbucket detecta y muestra en la pestaña "Tests".
+          - npm run test:coverage
+        artifacts:
+          - coverage/**
+
+    # -------------------------------------------------------------------------
+    # Infra: tests unitarios de Pulumi con mocks (no necesitan AWS ni Pulumi Cloud).
+    # -------------------------------------------------------------------------
+    - step: &infra-checks
+        name: 'Infra: typecheck, lint y tests de Pulumi con mocks'
+        caches:
+          - npm
+        script:
+          - cd infra
+          - npm ci --no-audit --no-fund
+          # typecheck + lint + formato + tests con cobertura (incluye los 5 controles
+          # de seguridad del challenge sobre el programa completo).
+          - npm run validate
+          # Verifica que el programa compila al JavaScript que ejecuta Pulumi.
+          - npm run build
+        artifacts:
+          - infra/coverage/**
+
+    # -------------------------------------------------------------------------
+    # Docker: build de la imagen de producción y smoke test contra el contenedor,
+    # ejecutado con las mismas restricciones que en ECS Fargate.
+    # -------------------------------------------------------------------------
+    - step: &docker-smoke
+        name: 'Docker: build de la imagen y smoke test'
+        services:
+          - docker
+        script:
+          - export DOCKER_BUILDKIT=1
+          - >-
+            docker build
+            --build-arg APP_VERSION="${BITBUCKET_COMMIT}"
+            --build-arg VCS_REF="${BITBUCKET_COMMIT}"
+            --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            --tag hello-api:ci
+            .
+          - docker image ls hello-api:ci
+          # Contenedor endurecido: filesystem de solo lectura y sin capacidades.
+          - docker run --detach --name api --publish 3000:3000 --read-only --cap-drop ALL hello-api:ci
+          # Espera al HEALTHCHECK de la imagen (estado "healthy"), máximo 60 s.
+          - |
+            for i in $(seq 1 30); do
+              status="$(docker inspect --format '{{.State.Health.Status}}' api)"
+              echo "Estado del contenedor: ${status}"
+              [ "${status}" = "healthy" ] && break
+              [ "${status}" = "unhealthy" ] && exit 1
+              sleep 2
+            done
+            [ "${status}" = "healthy" ]
+          # Verifica que corre como usuario no-root (UID 65532).
+          - test "$(docker inspect --format '{{.Config.User}}' hello-api:ci)" = "65532:65532"
+          - node scripts/smoke-test.mjs http://localhost:3000
+        after-script:
+          # Logs del contenedor siempre disponibles para diagnosticar fallos.
+          - docker logs api || true
+          - docker rm --force api || true
+
+    # -------------------------------------------------------------------------
+    # Deploy a staging: construye y publica la imagen (tag = SHA del commit) y
+    # aplica el stack. `deployment` asocia el paso al environment "Staging": el token
+    # OIDC incluye su UUID y solo BitbucketDeployRole-staging lo acepta.
+    # -------------------------------------------------------------------------
+    - step: &deploy-staging
+        name: 'Deploy a staging'
+        deployment: staging
+        oidc: true
+        services:
+          - docker
+        caches:
+          - npm
+        script:
+          - bash scripts/ci/deploy.sh staging
+
+    # -------------------------------------------------------------------------
+    # Deploy a producción: requiere un clic manual tras validar staging y despliega
+    # exactamente la misma imagen (no se reconstruye). Solo desde la rama main.
+    # -------------------------------------------------------------------------
+    - step: &deploy-prod
+        name: 'Deploy a producción'
+        deployment: production
+        trigger: manual
+        oidc: true
+        caches:
+          - npm
+        script:
+          - bash scripts/ci/deploy.sh prod
+
+pipelines:
+  # CI en cada push a cualquier rama: cubre los PR (estado del último commit de la
+  # rama) y main tras cada merge. Un único pipeline por push = 3 pasos simultáneos,
+  # dentro del límite de concurrencia de la cuenta.
+  default:
+    - parallel:
+        fail-fast: true
+        steps:
+          - step: *api-checks
+          - step: *infra-checks
+          - step: *docker-smoke
+
+  # Deploy manual. Repite el CI: nunca se despliega un commit que no pasó los tests.
+  custom:
+    deploy:
+      - parallel:
+          fail-fast: true
+          steps:
+            - step: *api-checks
+            - step: *infra-checks
+            - step: *docker-smoke
+      - step: *deploy-staging
+      - step: *deploy-prod

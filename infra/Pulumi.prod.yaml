@@ -1,0 +1,16 @@
+# Stack prod: alta disponibilidad (2 tareas en 2 zonas, un NAT por zona) y mayor
+# retención de logs. Rango de red distinto a staging para permitir peering futuro.
+# imageTag no se fija aquí: el pipeline lo define en cada despliegue con el SHA del commit.
+config:
+  aws:region: us-east-1
+  hello-api:serviceName: hello-api
+  hello-api:containerPort: 3000
+  hello-api:cpu: 512
+  hello-api:memory: 1024
+  hello-api:desiredCount: 2
+  hello-api:logRetentionDays: 90
+  hello-api:vpcCidr: 10.20.0.0/16
+  hello-api:natGateways: perAz
+  hello-api:useFargateSpot: false
+  hello-api:albDeletionProtection: true
+  hello-api:bootstrapStack: maurog-castros-gmail-com-org/hello-api-bootstrap/shared

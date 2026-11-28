@@ -1,0 +1,15 @@
+# Stack único del bootstrap (recursos compartidos por staging y prod).
+# Los UUID no son secretos: identifican el workspace y el repositorio en los tokens OIDC.
+config:
+  aws:region: us-east-1
+  hello-api-bootstrap:serviceName: hello-api
+  hello-api-bootstrap:bitbucketWorkspace: maurocastro
+  hello-api-bootstrap:bitbucketWorkspaceUuid: '{e9fa3e72-a368-4ee5-8044-bdab394a1b07}'
+  hello-api-bootstrap:bitbucketRepositoryUuid: '{c5191209-1daa-4aba-bb43-e8e588354d03}'
+  hello-api-bootstrap:ecrMaxImages: 30
+  # <stack de la app> → UUID del deployment environment de Bitbucket
+  # (Repository settings → Pipelines → Deployments). Cada BitbucketDeployRole-<stack>
+  # solo puede asumirse desde los pasos de deploy de su environment.
+  hello-api-bootstrap:deployEnvironments:
+    staging: '{c48b3d1d-4a84-4b18-8fe5-a93538ac9b79}' # environment "Staging"
+    prod: '{b15bcdd2-adb1-4636-a1b9-a5472789c3be}' # environment "Production"

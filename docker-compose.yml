@@ -1,0 +1,62 @@
+# =============================================================================
+# hello-api — entorno local con Docker Compose
+#
+#   docker compose up --build -d     # construye y levanta la API
+#   npm run smoke                    # valida los endpoints contra el contenedor
+#   docker compose down              # detiene y elimina el contenedor
+#
+# El contenedor corre con las mismas restricciones que tendrá en ECS Fargate,
+# para detectar en local problemas que de otro modo aparecerían en producción.
+# =============================================================================
+
+name: hello-api
+
+services:
+  api:
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-local}
+    image: hello-api:local
+
+    ports:
+      # Puerto del host configurable (HOST_PORT); dentro del contenedor siempre 3000.
+      - '${HOST_PORT:-3000}:3000'
+
+    # Variables opcionales desde .env (si existe). Las de `environment` tienen prioridad.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Se fuerzan para que un .env de desarrollo local no rompa el contenedor:
+      # NODE_ENV=development activaría pino-pretty, que no existe en la imagen final,
+      # y un PORT distinto desalinearía el mapeo de puertos y el healthcheck.
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: '3000'
+
+    # [EXTRA] Endurecimiento equivalente al de producción
+    read_only: true # sistema de archivos de solo lectura
+    cap_drop: [ALL] # sin capacidades especiales de Linux
+    security_opt:
+      - no-new-privileges:true # impide escalar privilegios (setuid, etc.)
+
+    # Recursos equivalentes a una tarea Fargate pequeña (0.25 vCPU / 512 MB).
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 512M
+
+    # Mismo margen que el stopTimeout de ECS: SIGTERM y hasta 30 s para drenar.
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+    # El healthcheck se hereda del Dockerfile (HEALTHCHECK).
+
+    # Rotación de logs locales para no llenar el disco.
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
