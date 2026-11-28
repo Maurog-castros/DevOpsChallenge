@@ -1,0 +1,92 @@
+name: Deploy staging
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Publicar imagen y aplicar cambios después de la vista previa
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      PULUMI_ORG: ${{ vars.PULUMI_ORG }}
+    steps:
+      - name: Verificar configuración requerida
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+        run: |
+          for name in AWS_REGION AWS_ROLE_ARN PULUMI_ORG PULUMI_ACCESS_TOKEN; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Falta configurar $name en el environment staging"
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validar código
+        run: |
+          npm ci
+          npm run validate
+          npm --prefix infra ci
+          npm --prefix infra run validate
+          npm --prefix infra run build
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Instalar Pulumi
+        run: |
+          mkdir -p "$RUNNER_TEMP/pulumi"
+          curl -fsSL https://get.pulumi.com/releases/sdk/pulumi-v3.278.0-linux-x64.tar.gz |
+            tar -xz -C "$RUNNER_TEMP/pulumi"
+          echo "$RUNNER_TEMP/pulumi/pulumi" >> "$GITHUB_PATH"
+      - name: Vista previa
+        working-directory: infra
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+        run: |
+          stack="$PULUMI_ORG/hello-api/staging"
+          pulumi config set imageTag "$GITHUB_SHA" --stack "$stack"
+          pulumi preview --stack "$stack" --diff --non-interactive
+      - name: Publicar imagen en ECR
+        if: inputs.apply
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+        run: |
+          bootstrap="$PULUMI_ORG/hello-api-bootstrap/shared"
+          repository="$(cd infra && pulumi stack output ecrRepositoryName --stack "$bootstrap")"
+          uri="$(cd infra && pulumi stack output ecrRepositoryUrl --stack "$bootstrap")"
+          if aws ecr describe-images --repository-name "$repository" --image-ids "imageTag=$GITHUB_SHA" >/dev/null; then
+            exit 0
+          fi
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${uri%%/*}"
+          docker build --build-arg "APP_VERSION=$GITHUB_SHA" --build-arg "VCS_REF=$GITHUB_SHA" -t "$uri:$GITHUB_SHA" .
+          docker push "$uri:$GITHUB_SHA"
+      - name: Aplicar stack y probar API
+        if: inputs.apply
+        working-directory: infra
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+        run: |
+          stack="$PULUMI_ORG/hello-api/staging"
+          pulumi up --stack "$stack" --yes --diff --non-interactive
+          url="$(pulumi stack output albUrl --stack "$stack")"
+          SMOKE_TIMEOUT_MS=300000 node ../scripts/smoke-test.mjs "$url"
