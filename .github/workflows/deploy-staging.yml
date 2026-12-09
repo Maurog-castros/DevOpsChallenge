@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-staging
+  group: aws-staging
   cancel-in-progress: false
 
 jobs:

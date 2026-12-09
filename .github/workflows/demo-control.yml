@@ -1,0 +1,115 @@
+# =============================================================================
+# Control de la demo: enciende (up) o apaga (down) el entorno staging en AWS.
+#
+# Lo dispara la página https://democumplo.maurocastro.cl a través de su API
+# (protegida por PIN), o manualmente desde Actions → demo-control → Run workflow.
+#
+#   up   → reutiliza la imagen más reciente de ECR, pulumi up y smoke test
+#   down → pulumi destroy (deja el stack vacío; el bootstrap no se toca)
+#
+# Credenciales AWS temporales vía OIDC (GitHubDeployRole-staging): sin access keys.
+# =============================================================================
+name: demo-control
+run-name: 'demo-control: ${{ inputs.action }}'
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Encender (up) o apagar (down) staging
+        type: choice
+        options: [up, down]
+        required: true
+
+permissions:
+  contents: read
+
+# Una sola operación a la vez sobre AWS staging (compartido con deploy-staging).
+concurrency:
+  group: aws-staging
+  cancel-in-progress: false
+
+jobs:
+  control:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      PULUMI_ORG: ${{ vars.PULUMI_ORG }}
+      PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+      STACK: ${{ vars.PULUMI_ORG }}/hello-api/staging
+    steps:
+      - name: Preparar código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Compilar infraestructura
+        run: |
+          npm --prefix infra ci --no-audit --no-fund
+          npm --prefix infra run build
+
+      - name: Credenciales AWS por OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Instalar Pulumi
+        run: |
+          mkdir -p "$RUNNER_TEMP/pulumi"
+          curl -fsSL https://get.pulumi.com/releases/sdk/pulumi-v3.278.0-linux-x64.tar.gz |
+            tar -xz -C "$RUNNER_TEMP/pulumi"
+          echo "$RUNNER_TEMP/pulumi/pulumi" >> "$GITHUB_PATH"
+
+      - name: Seleccionar imagen publicada
+        if: inputs.action == 'up'
+        working-directory: infra
+        run: |
+          repository="$(pulumi stack output ecrRepositoryName --stack "$PULUMI_ORG/hello-api-bootstrap/shared")"
+          tag="$(aws ecr describe-images --repository-name "$repository" \
+            --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)"
+          if [[ -z "$tag" || "$tag" == "None" ]]; then
+            echo "::error::No hay imágenes en ECR: publica una con el workflow Deploy staging"
+            exit 1
+          fi
+          echo "Imagen: $repository:$tag"
+          echo "IMAGE_TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Desplegar en AWS
+        if: inputs.action == 'up'
+        working-directory: infra
+        run: |
+          pulumi config set imageTag "$IMAGE_TAG" --stack "$STACK"
+          pulumi up --stack "$STACK" --yes --non-interactive --suppress-progress
+
+      - name: Verificar la API publicada
+        if: inputs.action == 'up'
+        working-directory: infra
+        run: |
+          url="$(pulumi stack output albUrl --stack "$STACK")"
+          SMOKE_TIMEOUT_MS=300000 node ../scripts/smoke-test.mjs "$url"
+          {
+            echo "### Staging en línea"
+            echo ""
+            echo "URL: $url"
+            echo ""
+            echo "Imagen: \`$IMAGE_TAG\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Eliminar recursos de AWS
+        if: inputs.action == 'down'
+        working-directory: infra
+        run: |
+          pulumi config set imageTag placeholder-destroy --stack "$STACK"
+          pulumi destroy --stack "$STACK" --yes --non-interactive --suppress-progress
+          echo "### Staging apagado: stack vacío, costo por hora en cero" >> "$GITHUB_STEP_SUMMARY"
