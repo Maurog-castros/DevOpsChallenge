@@ -1,0 +1,5 @@
+# Solo se expone demo.php; nada de listados de directorio.
+Options -Indexes
+<FilesMatch "^(?!demo\.php$).*">
+  Require all denied
+</FilesMatch>

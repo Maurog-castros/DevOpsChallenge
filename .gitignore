@@ -32,3 +32,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 *.code-workspace
+
+# Configuración privada de la API de la demo: nunca se versiona (usar config.example.php)
+democumplo.maurocastro.cl/**/config.php
+democumplo.maurocastro.cl/config.php

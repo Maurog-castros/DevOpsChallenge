@@ -35,6 +35,7 @@ eslint.config.mjs
 # Infraestructura, CI y documentación
 infra
 docs
+democumplo.maurocastro.cl
 bitbucket-pipelines.yml
 docker-compose*.yml
 Dockerfile

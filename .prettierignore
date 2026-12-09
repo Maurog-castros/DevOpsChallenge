@@ -9,3 +9,6 @@ package-lock.json
 
 # Infraestructura: proyecto independiente con su propia configuración (Paso 3)
 infra/
+
+# Sitio de la demo: estático, con librerías minificadas de terceros (ver su README)
+democumplo.maurocastro.cl/

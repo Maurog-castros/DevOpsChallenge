@@ -15,7 +15,15 @@ import tseslint from 'typescript-eslint';
  */
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'coverage/**', 'test-results/**', 'node_modules/**', 'infra/**'],
+    ignores: [
+      'dist/**',
+      'coverage/**',
+      'test-results/**',
+      'node_modules/**',
+      'infra/**',
+      // Sitio estático de la demo (JS de navegador y librerías minificadas de terceros).
+      'democumplo.maurocastro.cl/**',
+    ],
   },
 
   eslint.configs.recommended,
