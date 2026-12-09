@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DevOps Challenge · Mauro Castro</title>
+    <meta
+      name="description"
+      content="Demo interactiva del desafío técnico DevOps: API, Docker, Pulumi en AWS y Bitbucket Pipelines con OIDC."
+    />
+    <meta name="theme-color" content="#07080c" />
+    <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/vendor/timeline.min.css" />
+    <link rel="stylesheet" href="assets/css/styles.css?v=6" />
+    <script>
+      // Se decide antes de pintar para evitar parpadeos: preferencia guardada o la del sistema.
+      (function () {
+        var saved = localStorage.getItem('motion');
+        var reduce = saved ? saved === 'off' : matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduce) document.documentElement.classList.add('reduce-motion');
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="progress" aria-hidden="true"><span class="progress__bar"></span></div>
+    <div class="glow" aria-hidden="true"></div>
+
+    <header class="nav" id="nav">
+      <a class="nav__brand" href="#inicio"><span class="dot"></span> devops<span>/</span>challenge</a>
+      <nav class="nav__links" aria-label="Secciones">
+        <a href="#en-vivo" class="nav__live"><span class="live-dot"></span>En vivo</a>
+        <a href="#temario">Temario</a>
+        <a href="#arquitectura">Arquitectura</a>
+        <a href="#servicios">Servicios</a>
+        <a href="#decisiones">Decisiones</a>
+        <a href="#timeline">Timeline</a>
+        <a href="#lecciones">Lecciones</a>
+      </nav>
+      <button class="motion-toggle" id="motion-toggle" aria-pressed="true" title="Activar o desactivar animaciones">
+        <span class="motion-toggle__dot"></span><span id="motion-label">Animaciones</span>
+      </button>
+    </header>
+
+    <main>
+      <!-- ===================================================================== HERO -->
+      <section class="hero" id="inicio">
+        <p class="eyebrow reveal-hero">Desafío técnico DevOps · Cumplo</p>
+        <h1 class="hero__title" aria-label="De cero a AWS, con todo automatizado">
+          <span class="line"><span class="word">De cero a AWS,</span></span>
+          <span class="line"><span class="word grad">todo automatizado.</span></span>
+        </h1>
+        <p class="hero__lead reveal-hero">
+          Una API en TypeScript, contenerizada, desplegada en ECS Fargate con Pulumi y entregada por
+          Bitbucket Pipelines con OIDC: sin una sola access key. Cada decisión, respaldada por un
+          commit.
+        </p>
+        <div class="hero__links reveal-hero" id="hero-links"></div>
+        <div class="stats" id="stats"></div>
+        <a class="scroll-cue" href="#en-vivo" aria-label="Ir a la demo en vivo"><span></span></a>
+      </section>
+
+      <!-- ===================================================================== EN VIVO -->
+      <section class="section" id="en-vivo">
+        <header class="section__head">
+          <p class="eyebrow">00 · En vivo</p>
+          <h2>Encender y apagar AWS desde aquí</h2>
+          <p class="section__sub">
+            Dispara el workflow <code>demo-control</code> en GitHub Actions: OIDC → Pulumi → ECS
+            Fargate. Requiere PIN.
+          </p>
+        </header>
+
+        <div class="live" id="live">
+          <div class="live__bar">
+            <div class="live__status" id="live-status" data-state="loading">
+              <span class="live__dot"></span><span id="live-state-text">Consultando AWS…</span>
+            </div>
+            <div class="live__meta">
+              <span><b id="live-resources">–</b> recursos en AWS</span>
+              <span class="live__timer" id="live-timer" hidden>00:00</span>
+              <a id="live-run-link" href="#" target="_blank" rel="noopener" hidden>ver en GitHub ↗</a>
+            </div>
+            <div class="live__actions">
+              <button class="btn btn--primary" id="btn-up" disabled>▶ Desplegar en AWS</button>
+              <button class="btn btn--danger" id="btn-down" disabled>■ Detener y eliminar</button>
+            </div>
+          </div>
+
+          <div class="live__body">
+            <ol class="stages" id="live-stages" aria-label="Etapas"></ol>
+            <div class="term" aria-live="polite">
+              <div class="term__head"><i></i><i></i><i></i><span>pulumi · staging</span></div>
+              <div class="term__body" id="live-log">
+                <p class="term__line term__line--muted">$ esperando una operación…</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="live__result" id="live-result" hidden>
+            <p class="eyebrow">Solución en línea</p>
+            <a class="live__url" id="live-url" href="#" target="_blank" rel="noopener"></a>
+            <div class="live__result-actions">
+              <a class="btn btn--primary" id="live-hello" href="#" target="_blank" rel="noopener">Abrir /hello</a>
+              <a class="btn" id="live-health" href="#" target="_blank" rel="noopener">Abrir /health</a>
+            </div>
+          </div>
+          <p class="live__msg" id="live-msg" role="status"></p>
+        </div>
+      </section>
+
+      <!-- ===================================================================== TEMARIO -->
+      <section class="section" id="temario">
+        <header class="section__head">
+          <p class="eyebrow">01 · Temario</p>
+          <h2>Cinco fases, un PR cada una</h2>
+          <p class="section__sub">Haz clic en una fase para ver lo exigido, lo agregado y el código.</p>
+        </header>
+        <div class="phases" id="phases"></div>
+      </section>
+
+      <!-- ===================================================================== ARQUITECTURA -->
+      <section class="section" id="arquitectura">
+        <header class="section__head">
+          <p class="eyebrow">02 · Arquitectura</p>
+          <h2>Por dónde viaja cada petición</h2>
+          <p class="section__sub">Haz clic en cada componente.</p>
+        </header>
+        <div class="arch">
+          <!-- Grilla de 7 columnas compartida por ambos carriles: nodo · conector · nodo ·
+               conector · nodo · conector · nodo. Así los nodos quedan alineados en
+               columnas y los conectores siempre unen centros. -->
+          <div class="arch__diagram">
+            <p class="arch__lane-label" style="grid-row: 1">Tráfico</p>
+
+            <button class="node" style="grid-row: 2; grid-column: 1" data-node="internet"><span class="node__icon">◎</span>Internet<small>HTTP :80</small></button>
+            <span class="wire" style="grid-row: 2; grid-column: 2" data-a="internet" data-b="alb" aria-hidden="true"></span>
+            <button class="node" style="grid-row: 2; grid-column: 3" data-node="alb"><span class="node__icon">⇶</span>ALB<small>subred pública</small></button>
+            <span class="wire" style="grid-row: 2; grid-column: 4" data-a="alb" data-b="ecs" aria-hidden="true"></span>
+            <button class="node node--core" style="grid-row: 2; grid-column: 5" data-node="ecs"><span class="node__icon">▣</span>ECS Fargate<small>privada · sin IP</small></button>
+            <span class="wire" style="grid-row: 2; grid-column: 6" data-a="ecs" data-b="nat" aria-hidden="true"></span>
+            <button class="node" style="grid-row: 2; grid-column: 7" data-node="nat"><span class="node__icon">⇡</span>Salida 443<small>NAT · S3</small></button>
+
+            <span class="wire wire--v" style="grid-row: 3; grid-column: 5" data-a="ecs" data-b="logs" aria-hidden="true"></span>
+            <button class="node" style="grid-row: 4; grid-column: 5" data-node="logs"><span class="node__icon">≡</span>CloudWatch<small>logs JSON</small></button>
+
+            <p class="arch__lane-label" style="grid-row: 5">Despliegue</p>
+
+            <button class="node" style="grid-row: 6; grid-column: 1" data-node="bitbucket" data-lane="deploy"><span class="node__icon">⚙</span>Pipelines<small>Bitbucket</small></button>
+            <span class="wire wire--deploy" style="grid-row: 6; grid-column: 2" data-a="bitbucket" data-b="oidc" aria-hidden="true"></span>
+            <button class="node node--key" style="grid-row: 6; grid-column: 3" data-node="oidc" data-lane="deploy"><span class="node__icon">⚿</span>OIDC<small>sin access keys</small></button>
+            <span class="wire wire--deploy" style="grid-row: 6; grid-column: 4" data-a="oidc" data-b="ecr" aria-hidden="true"></span>
+            <button class="node" style="grid-row: 6; grid-column: 5" data-node="ecr" data-lane="deploy"><span class="node__icon">⬢</span>ECR + Pulumi<small>pulumi up</small></button>
+          </div>
+          <aside class="arch__detail" id="arch-detail" aria-live="polite">
+            <p class="arch__hint">Selecciona un componente del diagrama</p>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ===================================================================== SERVICIOS AWS -->
+      <section class="section" id="servicios">
+        <header class="section__head">
+          <p class="eyebrow">03 · Servicios AWS</p>
+          <h2>Qué servicios de AWS usa la demo</h2>
+          <p class="section__sub">
+            Contados desde el código de Pulumi. Los marcados con <span class="svc-tag svc-tag--hourly">$ por hora</span>
+            son los únicos que cobran mientras staging está encendido.
+          </p>
+        </header>
+        <div class="svc-summary" id="svc-summary"></div>
+        <div class="chips" id="svc-chips" role="tablist" aria-label="Filtrar servicios"></div>
+        <div class="services" id="services"></div>
+      </section>
+
+      <!-- ===================================================================== DECISIONES -->
+      <section class="section" id="decisiones">
+        <header class="section__head">
+          <p class="eyebrow">04 · Decisiones</p>
+          <h2>Qué se decidió y por qué</h2>
+          <p class="section__sub">Cada tarjeta enlaza al commit que la implementa.</p>
+        </header>
+        <div class="chips" id="chips" role="tablist" aria-label="Filtrar decisiones"></div>
+        <div class="decisions" id="decisions"></div>
+      </section>
+
+      <!-- ===================================================================== TIMELINE -->
+      <section class="section section--wide" id="timeline">
+        <header class="section__head">
+          <p class="eyebrow">05 · Timeline</p>
+          <h2>Cómo se construyó, hito a hito</h2>
+          <div class="toolbar">
+            <div class="toggle" role="group" aria-label="Orientación del timeline">
+              <button class="toggle__btn is-active" data-mode="horizontal">Horizontal</button>
+              <button class="toggle__btn" data-mode="vertical">Vertical</button>
+            </div>
+            <ul class="legend">
+              <li><i class="k-build"></i>Construcción</li>
+              <li><i class="k-phase"></i>PR integrado</li>
+              <li><i class="k-deploy"></i>AWS / CI</li>
+              <li><i class="k-fix"></i>Corrección</li>
+              <li><i class="k-delivery"></i>Entrega</li>
+            </ul>
+          </div>
+        </header>
+        <div id="timeline-host"></div>
+      </section>
+
+      <!-- ===================================================================== LECCIONES -->
+      <section class="section" id="lecciones">
+        <header class="section__head">
+          <p class="eyebrow">06 · Lecciones</p>
+          <h2>Lo que solo apareció en AWS real</h2>
+          <p class="section__sub">
+            Los tests con mocks no validan reglas de AWS ni tokens reales. Haz clic en cada error.
+          </p>
+        </header>
+        <div class="lessons" id="lessons"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Mauro Castro · Desafío técnico DevOps</p>
+      <div class="footer__links" id="footer-links"></div>
+    </footer>
+
+    <!-- Panel de detalle de decisiones -->
+    <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="modal__backdrop" data-close></div>
+      <article class="modal__card" tabindex="-1">
+        <button class="modal__close" data-close aria-label="Cerrar">✕</button>
+        <p class="modal__cat" id="modal-cat"></p>
+        <h3 id="modal-title"></h3>
+        <div class="modal__body" id="modal-body"></div>
+      </article>
+    </div>
+
+    <!-- Diálogo de PIN para las acciones sobre AWS -->
+    <div class="modal" id="pin-modal" role="dialog" aria-modal="true" aria-labelledby="pin-title" hidden>
+      <div class="modal__backdrop" data-pin-close></div>
+      <form class="modal__card pin" id="pin-form" autocomplete="off">
+        <button type="button" class="modal__close" data-pin-close aria-label="Cerrar">✕</button>
+        <p class="modal__cat" id="pin-cat">Acción protegida</p>
+        <h3 id="pin-title">Ingresa el PIN</h3>
+        <p class="pin__desc" id="pin-desc"></p>
+        <input class="pin__input" id="pin-input" type="password" inputmode="numeric" autocomplete="off" maxlength="32" required aria-label="PIN" />
+        <p class="pin__error" id="pin-error" role="alert"></p>
+        <button class="btn btn--primary pin__submit" type="submit" id="pin-submit">Confirmar</button>
+      </form>
+    </div>
+
+    <script src="assets/vendor/gsap.min.js"></script>
+    <script src="assets/vendor/ScrollTrigger.min.js"></script>
+    <script src="assets/vendor/timeline.min.js"></script>
+    <script src="assets/js/data.js?v=6"></script>
+    <script src="assets/js/app.js?v=6"></script>
+    <script src="assets/js/live.js?v=6"></script>
+  </body>
+</html>
